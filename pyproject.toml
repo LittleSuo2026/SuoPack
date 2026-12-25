@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "suopack"
+version = "0.1.0"
+description = "Deterministic SHA-256 file manifests and clear artifact verification"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+authors = [{name = "SuoPack contributors"}]
+dependencies = []
+
+[project.scripts]
+suopack = "suopack.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

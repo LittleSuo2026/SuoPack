@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "impact": [
+    {"id": "public-cli-review", "watch": ["src/suopack/**", "pyproject.toml"], "require": ["README.md", "CHANGELOG.md"], "message": "Review usage and release notes when the CLI changes."}
+  ],
+  "equal": [
+    {"id": "readme-version", "left": {"file": "pyproject.toml", "pattern": "(?m)^version = \"([0-9.]+)\"$"}, "right": {"file": "README.md", "pattern": "(?m)^Current version: ([0-9.]+)$"}},
+    {"id": "runtime-version", "left": {"file": "pyproject.toml", "pattern": "(?m)^version = \"([0-9.]+)\"$"}, "right": {"file": "src/suopack/__init__.py", "pattern": "(?m)^__version__ = \"([0-9.]+)\"$"}},
+    {"id": "changelog-version", "left": {"file": "pyproject.toml", "pattern": "(?m)^version = \"([0-9.]+)\"$"}, "right": {"file": "CHANGELOG.md", "pattern": "\\A# Changelog\\s*\\n## \\[([0-9.]+)\\]"}}
+  ],
+  "exists": [
+    {"id": "license-exists", "path": "LICENSE"},
+    {"id": "cli-entry-exists", "path": "src/suopack/cli.py"}
+  ]
+}
