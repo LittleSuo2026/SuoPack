@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -172,8 +173,63 @@ class CliTests(unittest.TestCase):
         self.scan()
         self.assertEqual(self.cli("verify", self.root).returncode, 0)
 
+    def test_compare_offline_classifies_changes_and_direction(self):
+        old = self.directory / "old.json"
+        new = self.directory / "new.json"
+        self.scan("-o", old)
+        (self.root / "nested" / "a.txt").write_bytes(b"world")
+        (self.root / "z.bin").unlink()
+        (self.root / "extra").write_bytes(b"new")
+        self.scan("-o", new)
+        shutil.rmtree(self.root)  # original directory no longer available
+        result = self.cli("compare", old, new, "--json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertFalse(report["ok"])
+        self.assertEqual([r["path"] for r in report["added"]], ["extra"])
+        self.assertEqual([r["path"] for r in report["missing"]], ["z.bin"])
+        self.assertEqual([r["path"] for r in report["changed"]], ["nested/a.txt"])
+        self.assertEqual(report["unchanged"], 0)
+        reversed_result = self.cli("compare", new, old, "--json")
+        self.assertEqual(reversed_result.returncode, 1)
+        reverse = json.loads(reversed_result.stdout)
+        self.assertEqual(reverse["added"], report["missing"])
+        self.assertEqual(reverse["missing"], report["added"])
+        self.assertEqual(reverse["changed"][0]["expected"], report["changed"][0]["actual"])
+        text_result = self.cli("compare", old, new)
+        self.assertEqual(text_result.returncode, 1)
+        self.assertIn("ADDED   extra", text_result.stdout)
+        self.assertIn("MISSING z.bin", text_result.stdout)
+        self.assertIn("CHANGED nested/a.txt", text_result.stdout)
+
+    def test_compare_same_data_independent_order(self):
+        old = self.directory / "old.json"
+        new = self.directory / "new.json"
+        self.scan("-o", old)
+        obj = json.loads(old.read_text())
+        obj["files"].reverse()
+        new.write_text(json.dumps(obj))
+        result = self.cli("compare", old, new, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "ok": True, "added": [], "missing": [], "changed": [], "unchanged": 2,
+        })
+
+    def test_compare_invalid_manifest_is_error_not_difference(self):
+        old = self.directory / "old.json"
+        bad = self.directory / "bad.json"
+        self.scan("-o", old)
+        obj = json.loads(old.read_text())
+        obj["files"][0]["path"] = "../escape"
+        bad.write_text(json.dumps(obj))
+        for pair in ((old, bad), (bad, old)):
+            result = self.cli("compare", *pair, "--json")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("path", result.stderr)
+            self.assertEqual(result.stdout, "")
+
     def test_version_and_help(self):
-        self.assertEqual(self.cli("--version").stdout.strip(), "suopack 0.1.0")
+        self.assertEqual(self.cli("--version").stdout.strip(), "suopack 0.2.0")
         self.assertEqual(self.cli("--help").returncode, 0)
 
 if __name__ == "__main__":

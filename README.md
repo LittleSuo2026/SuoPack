@@ -1,6 +1,6 @@
 # SuoPack
 
-Current version: 0.1.0
+Current version: 0.2.0
 
 A small, local CLI for building deterministic SHA-256 manifests of a directory
 and checking whether an artifact handoff, backup, or asset folder still
@@ -30,6 +30,20 @@ scanned tree:
 suopack scan artifacts -o handoff.json
 suopack verify artifacts -m handoff.json --json
 ```
+
+For a release-to-release diff, compare two manifests without the original
+directories or their file contents:
+
+```sh
+suopack compare old-handoff.json new-handoff.json
+suopack compare old-handoff.json new-handoff.json --json
+```
+
+The first manifest is the baseline. Added files exist only in the new
+manifest; missing files exist only in the baseline. Changed files share a
+path but have different size or SHA-256. Record order does not affect
+comparison. This comparison audits the recorded inventories, not the current
+contents of any directories.
 
 `create` is an alias of `scan`. The scan replaces the specified regular
 manifest file atomically. Keep a trusted copy of the original manifest; a
@@ -64,11 +78,27 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Scan completed or verification matched |
-| 1 | Verification found at least one difference |
+| 0 | Scan completed, verification matched, or manifests matched |
+| 1 | Verification or comparison found at least one difference |
 | 2 | Invalid arguments, invalid manifest, or filesystem/scan error |
 
-Verification reports both changes and additions; an unchanged count includes
+Verification and comparison report additions, missing files, and changes; an unchanged count includes
 only matching records. JSON report output is suitable for scripts and CI.
 
 MIT licensed.
+
+## Keep the project in sync
+
+This repository also contains an explicit `suocheck.json` rule set for
+[SuoCheck](https://github.com/LittleSuo2026/SuoCheck). It checks that the
+package, CLI, README and latest changelog version agree, and raises a
+review item when a CLI change does not touch the related documentation.
+
+From a SuoCheck checkout, run:
+
+```sh
+python -m suocheck --root /path/to/suopack --strict
+```
+
+The checker is optional for using SuoPack and does not run arbitrary code
+or require an AI API.

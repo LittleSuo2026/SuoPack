@@ -175,9 +175,12 @@ def read_manifest(path: Path) -> dict[str, Any]:
     return data
 
 
-def verify_files(root: Path, manifest_path: Path) -> dict[str, Any]:
-    expected = {x["path"]: x for x in read_manifest(manifest_path)["files"]}
-    actual = {x["path"]: x for x in scan_files(root, manifest_path)}
+def _compare_records(
+    old_records: list[dict[str, Any]], new_records: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Compare two validated inventories in the same direction on each call."""
+    expected = {x["path"]: x for x in old_records}
+    actual = {x["path"]: x for x in new_records}
     added = [actual[k] for k in sorted(actual.keys() - expected.keys())]
     missing = [expected[k] for k in sorted(expected.keys() - actual.keys())]
     changed = [
@@ -193,3 +196,15 @@ def verify_files(root: Path, manifest_path: Path) -> dict[str, Any]:
         "changed": changed,
         "unchanged": unchanged,
     }
+
+
+def verify_files(root: Path, manifest_path: Path) -> dict[str, Any]:
+    expected = read_manifest(manifest_path)["files"]
+    return _compare_records(expected, scan_files(root, manifest_path))
+
+
+def compare_manifests(old_path: Path, new_path: Path) -> dict[str, Any]:
+    """Compare only the validated manifests; no original files are needed."""
+    old_records = read_manifest(old_path)["files"]
+    new_records = read_manifest(new_path)["files"]
+    return _compare_records(old_records, new_records)

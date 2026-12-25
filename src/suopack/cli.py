@@ -7,11 +7,14 @@ from pathlib import Path
 import sys
 
 from . import __version__
-from .core import DEFAULT_MANIFEST, PackError, get_root, make_manifest, verify_files, write_manifest
+from .core import (
+    DEFAULT_MANIFEST, PackError, compare_manifests, get_root, make_manifest,
+    verify_files, write_manifest,
+)
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="suopack", description="Create and verify deterministic SHA-256 file manifests.")
+    parser = argparse.ArgumentParser(prog="suopack", description="Create, verify and compare deterministic SHA-256 file manifests.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     scan = commands.add_parser("scan", aliases=["create"], help="write a manifest")
@@ -21,6 +24,10 @@ def _parser() -> argparse.ArgumentParser:
     verify.add_argument("root", type=Path, help="directory to scan")
     verify.add_argument("-m", "--manifest", type=Path, help=f"manifest file (default: ROOT/{DEFAULT_MANIFEST})")
     verify.add_argument("--json", action="store_true", help="emit the result as JSON")
+    compare = commands.add_parser("compare", help="compare two manifests without scanning a directory")
+    compare.add_argument("old_manifest", type=Path, help="baseline manifest file")
+    compare.add_argument("new_manifest", type=Path, help="new manifest file")
+    compare.add_argument("--json", action="store_true", help="emit the result as JSON")
     return parser
 
 
@@ -41,15 +48,18 @@ def _show_result(result: dict) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        root = get_root(args.root)
-        if args.command in ("scan", "create"):
-            target = args.output or root / DEFAULT_MANIFEST
-            document = make_manifest(root, target)
-            write_manifest(target, document)
-            print(f"Wrote {len(document['files'])} file records to {target}.")
-            return 0
-        target = args.manifest or root / DEFAULT_MANIFEST
-        result = verify_files(root, target)
+        if args.command == "compare":
+            result = compare_manifests(args.old_manifest, args.new_manifest)
+        else:
+            root = get_root(args.root)
+            if args.command in ("scan", "create"):
+                target = args.output or root / DEFAULT_MANIFEST
+                document = make_manifest(root, target)
+                write_manifest(target, document)
+                print(f"Wrote {len(document['files'])} file records to {target}.")
+                return 0
+            target = args.manifest or root / DEFAULT_MANIFEST
+            result = verify_files(root, target)
         if args.json:
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
