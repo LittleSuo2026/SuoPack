@@ -1,5 +1,7 @@
 # SuoPack
 
+> **This project has been merged into [SuoCheck](https://github.com/LittleSuo2026/SuoCheck) as of SuoCheck v0.2.0.** Use `suocheck manifest scan`, `verify`, and `compare`; the `suopack` compatibility command and existing manifest files still work. Historical releases and the original dogfooding evidence remain available here. This repository is no longer independently maintained.
+
 Current version: 0.2.0
 
 A small, local CLI for building deterministic SHA-256 manifests of a directory
